@@ -29,6 +29,12 @@ article p{margin:4px 0;white-space:pre-wrap}
 small{color:var(--mute)}
 dialog{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;width:min(640px,94vw)}
 #msg{color:var(--inc)}
+.tiles,.bars div{display:flex;gap:8px;align-items:center}
+.tiles div{flex:1;background:var(--card);border-radius:6px;padding:8px;font-size:.8rem;color:var(--mute)}
+.tiles b{display:block;font-size:1.3rem;color:var(--ink)}
+.bars{margin:8px 0 12px;font-size:.85rem}
+.bars span{width:110px}
+.bars i{height:8px;border-radius:4px;background:var(--job)}
 </style>
 </head>
 <body>
@@ -38,6 +44,7 @@ dialog{background:var(--bg);color:var(--ink);border:1px solid var(--line);border
 <div class="row"><button class="primary" id="add">New entry</button><button id="csv">Export to Excel (CSV)</button></div>
 <div id="msg" role="status">Loading your log…</div>
 <div class="stats" id="stats"></div>
+<div id="dash"></div>
 <div class="row"><input id="q" placeholder="Search" aria-label="Search"><select id="ft" aria-label="Type"><option value="">All types</option><option>Job</option><option>Incident</option></select><select id="fs" aria-label="Status"><option value="">All statuses</option><option>Open</option><option>In progress</option><option>Resolved</option></select></div>
 <div id="list"></div>
 </main>
@@ -87,7 +94,20 @@ function render(){
   const list=$('list'),q=$('q').value.toLowerCase(),a=all();
   list.textContent='';
   const rs=a.map(([,x])=>mins(x.reported,x.responded)).filter(m=>m!=='');
-  $('stats').innerHTML=`<b>${a.filter(([,x])=>!x.resolved).length}</b> unresolved, <b>${a.length}</b> total, average response <b>${dur(rs.length?Math.round(rs.reduce((s,m)=>s+m,0)/rs.length):'')}</b>`;
+  const avg=n=>n.length?Math.round(n.reduce((t,m)=>t+m,0)/n.length):'';
+  const month=a.map(e=>e[1]).filter(x=>x.reported.startsWith(now().slice(0,7)));
+  const fix=a.map(([,x])=>mins(x.reported,x.resolved)).filter(m=>m!=='');
+  const dash=$('dash');dash.textContent='';
+  $('stats').textContent='This month: '+month.length+' entries, '+month.filter(x=>x.type==='Incident').length+' incidents';
+  const tiles=el('div','',dash);tiles.className='tiles';
+  const tiles2=el('div','',dash);tiles2.className='tiles';tiles2.style.marginTop='8px';
+  const tile=(row,label,v)=>{const d=el('div',label,row);d.prepend(Object.assign(document.createElement('b'),{textContent:v}))};
+  ['Open','In progress','Resolved'].forEach(n=>tile(tiles,n,a.filter(([,x])=>status(x)===n).length));
+  tile(tiles2,'Average response',dur(avg(rs)));tile(tiles2,'Average resolution',dur(avg(fix)));
+  const bars=el('div','',dash);bars.className='bars';
+  const by={};month.forEach(x=>by[x.category]=(by[x.category]||0)+1);
+  const top=Object.entries(by).sort((x,y)=>y[1]-x[1]);
+  top.forEach(([name,n])=>{const r=el('div','',bars);el('span',name,r);el('i','',r).style.width=n/top[0][1]*50+'%';el('b',n,r)});
   const shown=a.filter(([,x])=>(!$('ft').value||x.type===$('ft').value)&&(!$('fs').value||status(x)===$('fs').value)&&Object.values(x).join(' ').toLowerCase().includes(q));
   if(!shown.length&&ready)el('p',a.length?'No entries match. Clear the search or filters.':'No entries yet. Tap New entry to log your first one.',list);
   for(const[id,x]of shown){
