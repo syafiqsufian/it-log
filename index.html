@@ -86,7 +86,21 @@ const $=id=>document.getElementById(id),f=$('f');
 let items={},editing=null,col=null,ready=false,stop=null;
 const now=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16)};
 const status=x=>x.resolved?'Resolved':x.responded?'In progress':'Open';
-const mins=(a,b)=>a&&b?Math.round((new Date(b)-new Date(a))/6e4):'';
+// Working hours: only these minutes count towards response and resolution time
+const WORK_START=8,WORK_END=18,WORK_DAYS=[1,2,3,4,5]; // 0=Sun ... 6=Sat. Add 6 to count Saturdays.
+const mins=(a,b)=>{
+  if(!a||!b)return '';
+  const s=new Date(a),e=new Date(b);if(e<=s)return 0;
+  let t=0;
+  for(let d=new Date(s.getFullYear(),s.getMonth(),s.getDate());d<=e;d.setDate(d.getDate()+1)){
+    if(!WORK_DAYS.includes(d.getDay()))continue;
+    const o=new Date(d);o.setHours(WORK_START,0,0,0);
+    const c=new Date(d);c.setHours(WORK_END,0,0,0);
+    const x=Math.max(s,o),y=Math.min(e,c);
+    if(y>x)t+=(y-x)/6e4;
+  }
+  return Math.round(t);
+};
 const dur=m=>m===''?'–':m<60?m+' min':Math.floor(m/60)+' h '+m%60+' min';
 const all=()=>Object.entries(items).sort((a,b)=>b[1].reported.localeCompare(a[1].reported));
 function el(tag,text,parent){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
@@ -98,7 +112,7 @@ function render(){
   const month=a.map(e=>e[1]).filter(x=>x.reported.startsWith(now().slice(0,7)));
   const fix=a.map(([,x])=>mins(x.reported,x.resolved)).filter(m=>m!=='');
   const dash=$('dash');dash.textContent='';
-  $('stats').textContent='This month: '+month.length+' entries, '+month.filter(x=>x.type==='Incident').length+' incidents';
+  $('stats').textContent='This month: '+month.length+' entries, '+month.filter(x=>x.type==='Incident').length+' incidents'+'. Times count working hours only (8am–6pm, Mon–Fri).';
   const tiles=el('div','',dash);tiles.className='tiles';
   const tiles2=el('div','',dash);tiles2.className='tiles';tiles2.style.marginTop='8px';
   const tile=(row,label,v)=>{const d=el('div',label,row);d.prepend(Object.assign(document.createElement('b'),{textContent:v}))};
